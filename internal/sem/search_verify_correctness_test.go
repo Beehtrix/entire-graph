@@ -532,6 +532,20 @@ func TestSearchFixtureNamedPackagesStaySource(t *testing.T) {
 			t.Errorf("searchVerifyFixtureArtifactPath(%q) = true, want false", path)
 		}
 	}
+
+	subject, ok := searchVerifySubjectFor([]SearchResult{
+		{FilePath: "etcdutl/snapshot/v3_snapshot.go", Section: searchSectionPrimary, SymbolName: "Restore"},
+		{FilePath: "etcdutl/snapshot/v3_snapshot_test.go", Section: searchSectionPrimary, SymbolName: "TestSnapshotRestore"},
+	})
+	if !ok || subject.testPath != "etcdutl/snapshot/v3_snapshot_test.go" {
+		t.Fatalf("subject = %+v, ok=%v; want the package's own test adopted", subject, ok)
+	}
+}
+
+// TestSearchFixtureTreesBelowATestTree pins the other side of the split: below a test tree the same
+// words still mark recordings, and VERIFY still declines them.
+func TestSearchFixtureTreesBelowATestTree(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{
 		"tests/baselines/reference/foo.js",
 		"test/golden/render.go",
@@ -558,14 +572,6 @@ func TestSearchFixtureNamedPackagesStaySource(t *testing.T) {
 		if got := searchVerifyFixtureArtifactPath(path); got != want {
 			t.Errorf("searchVerifyFixtureArtifactPath(%q) = %v, want %v", path, got, want)
 		}
-	}
-
-	subject, ok := searchVerifySubjectFor([]SearchResult{
-		{FilePath: "etcdutl/snapshot/v3_snapshot.go", Section: searchSectionPrimary, SymbolName: "Restore"},
-		{FilePath: "etcdutl/snapshot/v3_snapshot_test.go", Section: searchSectionPrimary, SymbolName: "TestSnapshotRestore"},
-	})
-	if !ok || subject.testPath != "etcdutl/snapshot/v3_snapshot_test.go" {
-		t.Fatalf("subject = %+v, ok=%v; want the package's own test adopted", subject, ok)
 	}
 }
 
