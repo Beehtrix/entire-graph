@@ -198,14 +198,25 @@ var searchFixtureExtensions = []string{
 	".snap", ".snapshot", ".golden", ".ambr", ".approved", ".expected", ".received",
 }
 
-// Path segments that mark a test-fixture / golden-output tree.
+// Path segments that mark a test-fixture / golden-output tree wherever they sit.
 var searchFixtureDirSegments = map[string]bool{
-	"fixture": true, "fixtures": true, "__fixtures__": true,
-	"snapshot": true, "snapshots": true, "__snapshots__": true,
+	"fixture": true, "fixtures": true, "__fixtures__": true, "__snapshots__": true,
 	"testdata": true, "test-data": true, "test_data": true,
 	"test-fixtures": true, "test_fixtures": true,
+	"__expected__": true,
+}
+
+// Path segments that mark a fixture tree only below a test tree (#221).
+//
+// Each is also an ordinary package name: etcd's `etcdutl/snapshot`, openai/baselines' `baselines/`,
+// a `golden` test-helper package. Classed as fixtures, that source took the fixture demotion, and
+// `searchVerifyFixtureArtifactPath` refused its own `v3_snapshot_test.go` as a test to run. A
+// recording under one of these names outside a test tree still classifies by its extension
+// (`.snap`, `.golden`), or as doc or data.
+var searchFixtureTestTreeDirSegments = map[string]bool{
+	"snapshot": true, "snapshots": true,
 	"golden": true, "goldens": true, "baseline": true, "baselines": true,
-	"expected": true, "__expected__": true,
+	"expected": true,
 }
 
 // Basenames that are machine-written lock/manifest artifacts.
@@ -358,15 +369,23 @@ func searchArtifactRequestGoverned(written []string, phrase int) bool {
 
 // searchFixtureClassPath reports whether a path is a snapshot / golden-output artifact,
 // either by extension (.snap, .ambr, ...) or by living in a fixture/snapshot/testdata tree.
+//
+// A word that is also an ordinary package name (searchFixtureTestTreeDirSegments) counts only
+// below a test tree, so `tests/baselines/reference/foo.js` is a fixture while
+// `etcdutl/snapshot/v3_snapshot.go` stays source.
 func searchFixtureClassPath(lower string, dirs []string) bool {
 	for _, ext := range searchFixtureExtensions {
 		if strings.HasSuffix(lower, ext) {
 			return true
 		}
 	}
+	inTestTree := false
 	for _, segment := range dirs {
-		if searchFixtureDirSegments[segment] {
+		if searchFixtureDirSegments[segment] || (inTestTree && searchFixtureTestTreeDirSegments[segment]) {
 			return true
+		}
+		if searchTestTreeSegment(segment) {
+			inTestTree = true
 		}
 	}
 	return false

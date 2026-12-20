@@ -177,6 +177,16 @@ auto-generated notes on
 
 ### Fixed
 
+- `query` no longer treats ordinary source as test fixtures because it sits
+  under a directory named `snapshot`, `golden`, `baselines` or `expected`,
+  such as etcd's `etcdutl/snapshot` package. Those names now mark a fixture
+  tree only below a test tree, so that source keeps its full ranking and its
+  own tests can be the VERIFY command again. A test file under one of them,
+  like `tests/integration/snapshot/v3_snapshot_test.go`, is still a test to
+  run. Recordings (`.snap`, `.golden`, `.ambr`) and `testdata` and `fixtures`
+  trees are unchanged
+  ([#221](https://github.com/entireio/entire-graph/issues/221)).
+
 - `index`, and every other command that runs Git on a checkout, no longer
   refuses a repository whose `.git/config` has a single plain `[include]`
   naming a file beside it, such as the `[include] path = ovnfs-remotes` line

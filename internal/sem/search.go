@@ -7155,24 +7155,16 @@ func searchTestArtifactPath(lower string) bool {
 		return false
 	}
 	parts := strings.Split(normalized, "/")
-	for index, part := range parts {
-		if index == len(parts)-1 {
-			break
-		}
-		switch part {
-		case "test", "tests", "testdata", "fixture", "fixtures", "__tests__", "__fixtures__", "spec", "specs":
+	for _, part := range parts[:len(parts)-1] {
+		if searchTestTreeSegment(part) {
 			return true
 		}
-		for _, suffix := range []string{
-			".test", ".tests", "-test", "-tests", "_test", "_tests",
-			".spec", ".specs", "-spec", "-specs", "_spec", "_specs",
-		} {
-			if strings.HasSuffix(part, suffix) {
-				return true
-			}
-		}
 	}
-	base := parts[len(parts)-1]
+	return searchTestFileBase(parts[len(parts)-1])
+}
+
+// searchTestFileBase reports whether a lowercased basename is named as a test file.
+func searchTestFileBase(base string) bool {
 	for _, marker := range []string{
 		".test.", ".spec.", "_test.", "_tests.", "_spec.", "_specs.",
 		"-test.", "-tests.", "-spec.", "-specs.",
@@ -7185,6 +7177,23 @@ func searchTestArtifactPath(lower string) bool {
 		strings.HasPrefix(base, "test.") || strings.HasPrefix(base, "spec_") ||
 		strings.HasPrefix(base, "spec-") || strings.HasPrefix(base, "spec.") ||
 		strings.HasSuffix(base, ".test") || strings.HasSuffix(base, ".spec")
+}
+
+// searchTestTreeSegment reports whether one lowercased directory segment names a test tree.
+func searchTestTreeSegment(part string) bool {
+	switch part {
+	case "test", "tests", "testdata", "fixture", "fixtures", "__tests__", "__fixtures__", "spec", "specs":
+		return true
+	}
+	for _, suffix := range []string{
+		".test", ".tests", "-test", "-tests", "_test", "_tests",
+		".spec", ".specs", "-spec", "-specs", "_spec", "_specs",
+	} {
+		if strings.HasSuffix(part, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 // searchDocumentationArtifactPath reports whether a path is prose documentation.
