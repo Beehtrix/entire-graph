@@ -164,10 +164,10 @@ func searchDocsSectionPath(q searchQuery, filePath string) bool {
 // one of them belongs in a section whose contract is "holds no program text".
 //
 // `classifySearchFile` assigns the fixture class by DIRECTORY segment — `testdata`, `fixtures`,
-// `snapshots`, `golden`, `baselines` — which is right for the ranking prior and wrong for this
-// section. A `.snap` is a machine-written recording; `internal/sem/testdata/fixtures/go-basic/auth.go`
-// is Go, and `pkg/golden/report.go` is ordinary source that happens to sit under a directory named
-// `golden`. Labelling those "not fix sites" contradicted the section's own doc comment, made
+// and below a test tree `snapshots`, `golden`, `baselines` — which is right for the ranking prior
+// and wrong for this section. A `.snap` is a machine-written recording;
+// `internal/sem/testdata/fixtures/go-basic/auth.go` is Go. Labelling that "not a fix site"
+// contradicted the section's own doc comment, made
 // `AssessSearchConfidence` report "top hit holds no program text" for a `.go` file, and excluded
 // them from related-site expansion and every enrichment block.
 //

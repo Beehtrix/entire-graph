@@ -417,8 +417,31 @@ func searchVerifySubjectFor(results []SearchResult) (searchVerifySubject, bool) 
 // `searchTestArtifactPath`, so without this the payload would tell the agent to run a parser FIXTURE
 // as its verification command. Keying on the fixture CLASS rather than on test trees in general is
 // what keeps `internal/sem/parser_test.go` and every ordinary `tests/` file adopted as before.
+//
+// A file NAMED as a test is still a test to run when only a word that is also a package name put it
+// in the class: etcd's `tests/integration/snapshot/v3_snapshot_test.go` is an integration test, not a
+// recording. Under a tree that is a fixture wherever it sits — `testdata`, `fixtures` — it is input
+// (Go never builds `testdata`), so it is declined there.
 func searchVerifyFixtureArtifactPath(filePath string) bool {
-	return classifySearchFile(filePath) == searchFileClassFixture
+	if classifySearchFile(filePath) != searchFileClassFixture {
+		return false
+	}
+	lower := strings.ToLower(filePathToSlash(filePath))
+	segments := searchPathSegments(lower)
+	if len(segments) == 0 || !searchTestFileBase(segments[len(segments)-1]) {
+		return true
+	}
+	for _, ext := range searchFixtureExtensions {
+		if strings.HasSuffix(lower, ext) {
+			return true
+		}
+	}
+	for _, segment := range segments[:len(segments)-1] {
+		if searchFixtureDirSegments[segment] {
+			return true
+		}
+	}
+	return false
 }
 
 // searchVerifyTestName is the covering test's own function name, unqualified: it is what every test

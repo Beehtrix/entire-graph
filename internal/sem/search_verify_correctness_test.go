@@ -492,7 +492,7 @@ func TestSearchProgramTextFixtureStaysPrimary(t *testing.T) {
 		{name: "a Go fixture", path: "internal/sem/testdata/fixtures/go-basic/auth.go", want: false},
 		{name: "a TypeScript fixture", path: "internal/sem/testdata/fixtures/typescript-basic/api.ts", want: false},
 		{name: "a Python fixture", path: "crates/ruff_linter/resources/test/fixtures/flake8_simplify/SIM201.py", want: false},
-		{name: "ordinary source under a directory named golden", path: "pkg/golden/report.go", want: false},
+		{name: "program text in a baselines tree below a test tree", path: "tests/baselines/reference/foo.js", want: false},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
@@ -505,6 +505,73 @@ func TestSearchProgramTextFixtureStaysPrimary(t *testing.T) {
 				t.Fatalf("searchDocsSectionPath(%q) = %v, want %v", testCase.path, got, testCase.want)
 			}
 		})
+	}
+}
+
+// TestSearchFixtureNamedPackagesStaySource is the leftover of #221: `golden`, `snapshot`, `baselines`
+// and `expected` are also ordinary package names. Outside a test tree they are source, so they keep
+// full ranking strength and their own tests stay runnable; below one they are still fixture trees.
+func TestSearchFixtureNamedPackagesStaySource(t *testing.T) {
+	t.Parallel()
+	query := buildSearchQuery("restore from a saved state fails with a nil pointer")
+	for _, path := range []string{
+		"pkg/golden/report.go",
+		"etcdutl/snapshot/v3_snapshot.go",
+		"etcdutl/snapshot/v3_snapshot_test.go",
+		"baselines/ppo2/ppo2.py",
+		"baselines/common/tests/test_schedules.py",
+		"src/expected/value.rs",
+	} {
+		if got := classifySearchFile(path); got == searchFileClassFixture {
+			t.Errorf("classifySearchFile(%q) = %q, want a non-fixture class", path, got)
+		}
+		if got := searchFileClassPrior(query, path); got != 1 {
+			t.Errorf("searchFileClassPrior(%q) = %v, want 1 (ordinary source)", path, got)
+		}
+		if searchVerifyFixtureArtifactPath(path) {
+			t.Errorf("searchVerifyFixtureArtifactPath(%q) = true, want false", path)
+		}
+	}
+
+	subject, ok := searchVerifySubjectFor([]SearchResult{
+		{FilePath: "etcdutl/snapshot/v3_snapshot.go", Section: searchSectionPrimary, SymbolName: "Restore"},
+		{FilePath: "etcdutl/snapshot/v3_snapshot_test.go", Section: searchSectionPrimary, SymbolName: "TestSnapshotRestore"},
+	})
+	if !ok || subject.testPath != "etcdutl/snapshot/v3_snapshot_test.go" {
+		t.Fatalf("subject = %+v, ok=%v; want the package's own test adopted", subject, ok)
+	}
+}
+
+// TestSearchFixtureTreesBelowATestTree pins the other side of the split: below a test tree the same
+// words still mark recordings, and VERIFY still declines them.
+func TestSearchFixtureTreesBelowATestTree(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{
+		"tests/baselines/reference/foo.js",
+		"test/golden/render.go",
+		"src/__tests__/snapshots/view.js",
+		"pkg/report_test/expected/out.go",
+		"pkg/report/report.golden",
+	} {
+		if got := classifySearchFile(path); got != searchFileClassFixture {
+			t.Errorf("classifySearchFile(%q) = %q, want %q", path, got, searchFileClassFixture)
+		}
+		if !searchVerifyFixtureArtifactPath(path) {
+			t.Errorf("searchVerifyFixtureArtifactPath(%q) = false, want true (a recording, not a test)", path)
+		}
+	}
+
+	// A file named as a test is run when only a package-name word made it a fixture, and declined
+	// under a tree that is a fixture wherever it sits.
+	for path, want := range map[string]bool{
+		"tests/integration/snapshot/v3_snapshot_test.go":       false,
+		"tests/golden/test_render.py":                          false,
+		"internal/sem/testdata/fixtures/go-basic/auth_test.go": true,
+		"spec/fixtures/user_spec.rb":                           true,
+	} {
+		if got := searchVerifyFixtureArtifactPath(path); got != want {
+			t.Errorf("searchVerifyFixtureArtifactPath(%q) = %v, want %v", path, got, want)
+		}
 	}
 }
 
